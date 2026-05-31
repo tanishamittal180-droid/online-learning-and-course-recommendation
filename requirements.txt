@@ -1,0 +1,6 @@
+streamlit
+pymongo
+pandas
+bcrypt
+python-dotenv
+scikit-learn
