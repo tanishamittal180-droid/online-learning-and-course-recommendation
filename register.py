@@ -1,23 +1,57 @@
 import streamlit as st
-from database import conn, cursor
+from utils.db import conn
 
 st.title("📝 Student Registration")
 
-name = st.text_input("Full Name")
-email = st.text_input("Email")
-password = st.text_input("Password", type="password")
-
-skills = st.text_input(
-    "Skills (Example: Python,ML,React)"
+name = st.text_input(
+    "Full Name",
+    key="register_name"
 )
 
-interests = st.text_input(
-    "Interests (Example: AI,Web Development)"
+email = st.text_input(
+    "Email",
+    key="register_email"
 )
 
-if st.button("Register"):
+password = st.text_input(
+    "Password",
+    type="password",
+    key="register_password"
+)
+
+skills = st.multiselect(
+    "Select Skills",
+    [
+        "Python",
+        "Java",
+        "SQL",
+        "HTML",
+        "CSS",
+        "JavaScript",
+        "React",
+        "Machine Learning"
+    ],
+    key="register_skills"
+)
+
+interests = st.multiselect(
+    "Select Interests",
+    [
+        "AI",
+        "Data Science",
+        "Web Development",
+        "Cyber Security",
+        "Cloud Computing"
+    ],
+    key="register_interests"
+)
+
+if st.button("Register", key="register_btn"):
+
+    cursor = conn.cursor()
 
     try:
+
         cursor.execute(
             """
             INSERT INTO users
@@ -28,14 +62,14 @@ if st.button("Register"):
                 name,
                 email,
                 password,
-                skills,
-                interests
+                ",".join(skills),
+                ",".join(interests)
             )
         )
 
         conn.commit()
 
-        st.success("Registration Successful")
+        st.success("Registration Successful ✅")
 
-    except:
-        st.error("Email already exists")
+    except Exception as e:
+        st.error(f"Error: {e}")

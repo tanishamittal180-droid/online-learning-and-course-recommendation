@@ -1,60 +1,69 @@
 import streamlit as st
 import pandas as pd
-
-from database import conn
+from utils.db import conn
 
 st.title("🎯 Recommended Courses")
 
-if "user" not in st.session_state:
+if "logged_in" not in st.session_state:
 
     st.warning("Please Login First")
+    st.stop()
+
+email = st.session_state["email"]
+
+courses = pd.read_sql(
+    "SELECT * FROM courses",
+    conn
+)
+
+enrollments = pd.read_sql(
+    f"""
+    SELECT *
+    FROM enrollments
+    WHERE email='{email}'
+    """,
+    conn
+)
+
+if enrollments.empty:
+
+    st.info(
+        "Enroll in courses to get recommendations"
+    )
 
 else:
 
-    user_email = st.session_state["user"]
-
-    user_df = pd.read_sql(
-        f"""
-        SELECT *
-        FROM users
-        WHERE email='{user_email}'
-        """,
-        conn
+    enrolled_ids = (
+        enrollments["course_id"]
+        .tolist()
     )
 
-    skills = user_df.iloc[0]["skills"]
+    recommendations = courses[
+        ~courses["id"].isin(
+            enrolled_ids
+        )
+    ]
 
-    user_skills = skills.split(",")
+    if recommendations.empty:
 
-    courses_df = pd.read_sql(
-        "SELECT * FROM courses",
-        conn
-    )
-
-    recommended = []
-
-    for _, row in courses_df.iterrows():
-
-        course_skills = row["skills"]
-
-        if any(
-            skill.strip().lower()
-            in course_skills.lower()
-            for skill in user_skills
-        ):
-            recommended.append(row)
-
-    if recommended:
-
-        rec_df = pd.DataFrame(recommended)
-
-        st.dataframe(
-            rec_df,
-            use_container_width=True
+        st.success(
+            "You have enrolled in all available courses"
         )
 
     else:
 
-        st.info(
-            "No matching recommendations found"
-        )
+        for _, course in recommendations.iterrows():
+
+            st.subheader(
+                course["title"]
+            )
+
+            st.write(
+                course["description"]
+            )
+
+            st.write(
+                f"Category: {course['category']}"
+            )
+
+            st.divider()

@@ -1,58 +1,73 @@
 import streamlit as st
 import pandas as pd
 
-from database import conn, cursor
+from utils.db import conn
 
-st.title("📈 Progress Tracking")
+st.title("📈 Progress Tracker")
 
-if "user" not in st.session_state:
+if "logged_in" not in st.session_state:
 
     st.warning("Please Login First")
+    st.stop()
 
-else:
+email = st.session_state["email"]
 
-    user_email = st.session_state["user"]
+enrollments = pd.read_sql(
+    f"""
+    SELECT *
+    FROM enrollments
+    WHERE email='{email}'
+    """,
+    conn
+)
 
-    enrolled = pd.read_sql(
-        f"""
-        SELECT *
-        FROM enrollments
-        WHERE user_email='{user_email}'
-        """,
-        conn
-    )
+courses = pd.read_sql(
+    """
+    SELECT *
+    FROM courses
+    """,
+    conn
+)
 
-    st.subheader("Your Enrollments")
+cursor = conn.cursor()
 
-    st.dataframe(
-        enrolled,
-        use_container_width=True
-    )
+for _, enroll in enrollments.iterrows():
 
-    course_id = st.number_input(
-        "Course ID",
-        min_value=1,
-        step=1
-    )
+    course = courses[
+        courses["id"]
+        ==
+        enroll["course_id"]
+    ]
+
+    if course.empty:
+        continue
+
+    title = course.iloc[0]["title"]
+
+    st.subheader(title)
 
     progress = st.slider(
-        "Completion %",
+        f"{title}",
         0,
         100,
-        0
+        0,
+        key=enroll["course_id"]
     )
 
-    if st.button("Update Progress"):
+    if st.button(
+        f"Update {title}",
+        key=f"btn{enroll['course_id']}"
+    ):
 
         cursor.execute(
             """
             INSERT INTO progress
-            (user_email,course_id,completion)
+            (email,course_id,percentage)
             VALUES(?,?,?)
             """,
             (
-                user_email,
-                int(course_id),
+                email,
+                enroll["course_id"],
                 progress
             )
         )
@@ -60,21 +75,5 @@ else:
         conn.commit()
 
         st.success(
-            "Progress Updated Successfully"
+            "Progress Updated"
         )
-
-    progress_df = pd.read_sql(
-        f"""
-        SELECT *
-        FROM progress
-        WHERE user_email='{user_email}'
-        """,
-        conn
-    )
-
-    st.subheader("Progress Records")
-
-    st.dataframe(
-        progress_df,
-        use_container_width=True
-    )

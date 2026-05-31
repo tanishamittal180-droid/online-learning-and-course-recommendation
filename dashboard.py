@@ -1,76 +1,81 @@
 import streamlit as st
 import pandas as pd
 
-from database import conn
+from utils.db import conn
 
-st.title("🎓 Learner Dashboard")
+st.title("🎓 Student Dashboard")
 
-if "user" not in st.session_state:
+if "logged_in" not in st.session_state:
 
     st.warning("Please Login First")
+    st.stop()
+
+email = st.session_state["email"]
+
+enrollments = pd.read_sql(
+    f"""
+    SELECT *
+    FROM enrollments
+    WHERE email='{email}'
+    """,
+    conn
+)
+
+total_courses = len(enrollments)
+
+st.subheader(
+    f"Welcome {st.session_state['name']}"
+)
+
+col1, col2, col3 = st.columns(3)
+
+col1.metric(
+    "Enrolled Courses",
+    total_courses
+)
+
+col2.metric(
+    "Completed",
+    0
+)
+
+col3.metric(
+    "Certificates",
+    0
+)
+
+st.divider()
+
+st.subheader(
+    "My Courses"
+)
+
+if total_courses == 0:
+
+    st.info(
+        "No Courses Enrolled Yet"
+    )
 
 else:
 
-    email = st.session_state["user"]
-
-    st.success(
-        f"Welcome {email}"
-    )
-
-    total_courses = pd.read_sql(
-        f"""
-        SELECT COUNT(*)
-        as total
-        FROM enrollments
-        WHERE user_email='{email}'
-        """,
-        conn
-    )
-
-    total_progress = pd.read_sql(
-        f"""
-        SELECT AVG(completion)
-        as avg_progress
-        FROM progress
-        WHERE user_email='{email}'
-        """,
-        conn
-    )
-
-    col1, col2 = st.columns(2)
-
-    with col1:
-        st.metric(
-            "Enrolled Courses",
-            int(total_courses["total"][0])
-        )
-
-    with col2:
-
-        avg = total_progress[
-            "avg_progress"
-        ][0]
-
-        if pd.isna(avg):
-            avg = 0
-
-        st.metric(
-            "Average Progress %",
-            round(avg, 2)
-        )
-
-    st.subheader("Recent Progress")
-
-    progress_df = pd.read_sql(
-        f"""
+    courses = pd.read_sql(
+        """
         SELECT *
-        FROM progress
-        WHERE user_email='{email}'
+        FROM courses
         """,
         conn
     )
 
-    st.dataframe(
-        progress_df,
-        use_container_width=True
-    )
+    for _, enroll in enrollments.iterrows():
+
+        course = courses[
+            courses["id"]
+            ==
+            enroll["course_id"]
+        ]
+
+        if not course.empty:
+
+            st.success(
+                course.iloc[0]["title"]
+            )
